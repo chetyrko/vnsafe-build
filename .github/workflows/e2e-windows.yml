@@ -18,10 +18,10 @@ jobs:
       run:
         shell: pwsh
     steps:
-      # the code lives in the private repository chetyrko/apps-vn; this public one only runs the builds
+      # the app source
       - uses: actions/checkout@v4
         with:
-          repository: chetyrko/apps-vn
+          repository: chetyrko/test-apps-vnsafe-grok
           token: ${{ secrets.SRC_TOKEN }}
           persist-credentials: false
 
