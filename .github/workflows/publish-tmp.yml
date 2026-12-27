@@ -60,29 +60,10 @@ jobs:
           if [ -n "$f" ]; then cp "$f" dist/VN-linux.AppImage; fi
           ls -la dist
           cd dist && sha256sum VN-Setup.exe VN.apk VN.aab VN-mac.dmg VN.ipa VN-linux.deb VN-linux.AppImage > SHA256SUMS.txt
-      - name: Delete old assets
+      - name: Upload assets
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          for n in $(gh release view v0.0.3 --repo "${{ github.repository }}" --json assets --jq '.assets[].name'); do
-            gh release delete-asset v0.0.3 "$n" --repo "${{ github.repository }}" --yes || true
-          done
-      - name: Publish
-        uses: softprops/action-gh-release@v2
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          tag_name: v0.0.3
-          name: VN 0.0.3
-          body: |
-            **Что нового**
-            - Новый интерфейс: жидкое стекло, плавные анимации, тёмная и светлая темы.
-            - Оформление от провайдера: цвет, фон, логотип, текст кнопки, вид пинга и списка серверов берутся из заголовков подписки.
-            - Список серверов: затухание только под панелями, ровные отступы, подсветка выбора внутри строки.
-            - Mihomo встроен в приложение: работает на Windows и Android без отдельной программы.
-            - Несколько подписок: добавление из меню и из настроек, переключение, удаление, QR-код ссылки.
-            - Срок и трафик подписки читаются из ответа сервера.
-            - Настройки жидкого стекла: плотность, размытие, насыщенность, блики и движение.
-            - Новости, сторис и объявления провайдера.
-          make_latest: true
-          overwrite_files: true
-          files: dist/*
+          set -e
+          gh release upload v0.0.3 dist/* --repo "${{ github.repository }}" --clobber
+          gh release view v0.0.3 --repo "${{ github.repository }}" --json assets --jq '.assets[].name'
