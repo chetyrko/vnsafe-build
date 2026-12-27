@@ -1,5 +1,5 @@
-# Сборка VN Safe для Linux (64 бита): VNSafe-<версия>.deb (Ubuntu, Debian, Mint и похожие) и
-# VNSafe-<версия>.AppImage (любой дистрибутив, без установки). Ядра Mihomo/Xray внутри.
+# Сборка VN для Linux (64 бита): VN-<версия>.deb (Ubuntu, Debian, Mint и похожие) и
+# VN-<версия>.AppImage (любой дистрибутив, без установки). Ядра Mihomo/Xray внутри.
 # Пакет .deb даёт ядру Mihomo право управлять сетью, поэтому режим «Весь трафик» работает без root.
 # Запуск: Actions → «Linux» → Run workflow, или как часть «Выпуск версии».
 name: Linux
@@ -10,6 +10,7 @@ on:
 
 env:
   TAURI_CLI_VERSION: "2.12.3"   # та же версия, что на Windows и Mac
+  VN_UPDATE_PUBKEY: ${{ secrets.VN_UPDATE_PUBKEY }}
 
 jobs:
   linux:
@@ -17,10 +18,10 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     steps:
-      # the code lives in the private repository chetyrko/apps-vn; this public one only runs the builds
+      # the app source
       - uses: actions/checkout@v4
         with:
-          repository: chetyrko/apps-vn
+          repository: chetyrko/test-apps-vnsafe-grok
           token: ${{ secrets.SRC_TOKEN }}
           persist-credentials: false
 
@@ -72,14 +73,14 @@ jobs:
           deb="$(find src-tauri/target/release/bundle/deb -name '*.deb' | head -1)"
           img="$(find src-tauri/target/release/bundle/appimage -name '*.AppImage' | head -1)"
           [ -n "$deb" ] || { echo "Файл .deb не найден"; exit 1; }
-          mkdir -p dist && cp "$deb" "dist/VNSafe-$ver-linux.deb"
-          [ -n "$img" ] && cp "$img" "dist/VNSafe-$ver-linux.AppImage"
+          mkdir -p dist && cp "$deb" "dist/VN-$ver-linux.deb"
+          [ -n "$img" ] && cp "$img" "dist/VN-$ver-linux.AppImage"
           # the engines inside the package must be runnable programs
-          dpkg-deb -c "dist/VNSafe-$ver-linux.deb" | grep -E 'cores/(mihomo|xray|libvncore\.so)$'
+          dpkg-deb -c "dist/VN-$ver-linux.deb" | grep -E 'cores/(mihomo|xray|libvncore\.so)$'
           echo "VER=$ver" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: VNSafe-${{ env.VER }}-Linux
+          name: VN-${{ env.VER }}-Linux
           path: dist/*
           retention-days: 14
