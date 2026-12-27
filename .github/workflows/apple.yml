@@ -1,10 +1,10 @@
-# Сборка VN Safe для iPhone (и по желанию для Mac) на Mac-машине GitHub со свежим Xcode.
+# Сборка VN для iPhone (и по желанию для Mac) на Mac-машине GitHub со свежим Xcode.
 # Запуск: вкладка Actions → «iPhone и Mac» → Run workflow. Готовые файлы — внизу страницы запуска, в разделе Artifacts.
-#   VNSafe-<версия>.ipa      без подписи: ставится через Sideloadly / AltStore (они подписывают вашим Apple ID);
+#   VN-<версия>.ipa      без подписи: ставится через Sideloadly / AltStore (они подписывают вашим Apple ID);
 #                            собственный VPN в такой сборке не работает, подключение через Happ / Hiddify
 #   С аккаунтом Apple Developer (секреты репозитория, см. docs/IPHONE-VPN.md) и галочкой «testflight»:
 #   подписанная сборка со своим VPN уходит в TestFlight, ставится на iPhone из приложения TestFlight.
-#   VNSafe-<версия>-mac.dmg  для Mac с процессором Intel (MacBook Air 2014 и т. п.), только если отмечено «mac»
+#   VN-<версия>-mac.dmg  для Mac с процессором Intel (MacBook Air 2014 и т. п.), только если отмечено «mac»
 name: iPhone и Mac
 
 on:
@@ -37,6 +37,7 @@ on:
 
 env:
   TAURI_CLI_VERSION: "2.12.3"   # та же версия, что на Windows
+  VN_UPDATE_PUBKEY: ${{ secrets.VN_UPDATE_PUBKEY }}
 
 jobs:
   ios:
@@ -44,10 +45,10 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 90
     steps:
-      # the code lives in the private repository chetyrko/apps-vn; this public one only runs the builds
+      # the app source
       - uses: actions/checkout@v4
         with:
-          repository: chetyrko/apps-vn
+          repository: chetyrko/test-apps-vnsafe-grok
           token: ${{ secrets.SRC_TOKEN }}
           persist-credentials: false
 
@@ -107,7 +108,7 @@ jobs:
           echo "APPLE_API_KEY_PATH=$HOME/.appstoreconnect/private_keys/AuthKey_$KEY_ID.p8" >> "$GITHUB_ENV"
 
       # значок ставится ПОСЛЕ создания проекта: иначе проект кладёт поверх свой стандартный значок Tauri
-      - name: Проект Xcode, значок VN Safe и VPN-модуль
+      - name: Проект Xcode, значок VN и VPN-модуль
         env:
           TEAM: ${{ inputs.testflight && secrets.APPLE_TEAM_ID || '' }}
         run: |
@@ -137,7 +138,7 @@ jobs:
           ver="$(grep -m1 '"version"' src-tauri/tauri.conf.json | sed -E 's/.*"version"[^"]*"([^"]+)".*/\1/')"
           ipa="$(find src-tauri/gen/apple/build -name '*.ipa' | head -1)"
           [ -n "$ipa" ] || { echo "Файл .ipa не найден"; exit 1; }
-          mkdir -p dist && cp "$ipa" "dist/VNSafe-$ver.ipa"
+          mkdir -p dist && cp "$ipa" "dist/VN-$ver.ipa"
           echo "VER=$ver" >> "$GITHUB_ENV"
 
       - name: Отправка в TestFlight
@@ -145,11 +146,11 @@ jobs:
         env:
           KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           ISSUER: ${{ secrets.APPLE_API_ISSUER }}
-        run: xcrun altool --upload-app -f "dist/VNSafe-$VER.ipa" -t ios --apiKey "$KEY_ID" --apiIssuer "$ISSUER"
+        run: xcrun altool --upload-app -f "dist/VN-$VER.ipa" -t ios --apiKey "$KEY_ID" --apiIssuer "$ISSUER"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: VNSafe-${{ env.VER }}-iPhone
+          name: VN-${{ env.VER }}-iPhone
           path: dist/*.ipa
           retention-days: 14
 
@@ -158,10 +159,10 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 90
     steps:
-      # the code lives in the private repository chetyrko/apps-vn; this public one only runs the builds
+      # the app source
       - uses: actions/checkout@v4
         with:
-          repository: chetyrko/apps-vn
+          repository: chetyrko/test-apps-vnsafe-grok
           token: ${{ secrets.SRC_TOKEN }}
           persist-credentials: false
 
@@ -204,11 +205,11 @@ jobs:
           ver="$(grep -m1 '"version"' src-tauri/tauri.conf.json | sed -E 's/.*"version"[^"]*"([^"]+)".*/\1/')"
           dmg="$(find src-tauri/target/x86_64-apple-darwin/release/bundle/dmg -name '*.dmg' | head -1)"
           [ -n "$dmg" ] || { echo "Файл .dmg не найден"; exit 1; }
-          mkdir -p dist && cp "$dmg" "dist/VNSafe-$ver-mac.dmg"
+          mkdir -p dist && cp "$dmg" "dist/VN-$ver-mac.dmg"
           echo "VER=$ver" >> "$GITHUB_ENV"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: VNSafe-${{ env.VER }}-Mac
+          name: VN-${{ env.VER }}-Mac
           path: dist/*.dmg
           retention-days: 14
