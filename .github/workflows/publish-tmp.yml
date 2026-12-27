@@ -1,0 +1,47 @@
+name: Publish tmp
+on:
+  workflow_dispatch:
+    inputs:
+      win:
+        required: true
+      android:
+        required: true
+      mac:
+        required: true
+      iphone:
+        required: true
+      linux:
+        required: true
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        env:
+          WIN_URL: ${{ inputs.win }}
+          AND_URL: ${{ inputs.android }}
+          MAC_URL: ${{ inputs.mac }}
+          IOS_URL: ${{ inputs.iphone }}
+          LINUX_URL: ${{ inputs.linux }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p work dist
+          for pair in "win:$WIN_URL" "android:$AND_URL" "mac:$MAC_URL" "iphone:$IOS_URL" "linux:$LINUX_URL"; do
+            name="${pair%%:*}"; url="${pair#*:}"
+            curl -sSL --fail --retry 3 -o "work/$name.zip" "$url"
+            mkdir -p "work/$name"
+            unzip -q -o "work/$name.zip" -d "work/$name"
+          done
+          cp "$(find work/win -type f -iname '*.exe' | head -n1)" dist/VN-Setup.exe
+          cp "$(find work/android -type f -iname '*.apk' | head -n1)" dist/VN.apk
+          cp "$(find work/android -type f -iname '*.aab' | head -n1)" dist/VN.aab
+          cp "$(find work/mac -type f -iname '*.dmg' | head -n1)" dist/VN-mac.dmg
+          cp "$(find work/iphone -type f -iname '*.ipa' | head -n1)" dist/VN.ipa
+          cp "$(find work/linux -type f -iname '*.deb' | head -n1)" dist/VN-linux.deb
+          cp "$(find work/linux -type f -iname '*.AppImage' | head -n1)" dist/VN-linux.AppImage
+          (cd dist && sha256sum VN-Setup.exe VN.apk VN.aab VN-mac.dmg VN.ipa VN-linux.deb VN-linux.AppImage > SHA256SUMS.txt)
+          ls -la dist
+          gh release upload v0.0.3 dist/* --repo "$GITHUB_REPOSITORY" --clobber
