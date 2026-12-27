@@ -1,7 +1,7 @@
 # Windows and Android builds on GitHub's machines: the laptop does not need to be on.
 # Run: Actions → «Windows и Android» → Run workflow. The files are under Artifacts on the run's page.
-#   VNSafe-Setup-<версия>.exe   one installer for 32- and 64-bit Windows
-#   VNSafe-<версия>.apk / .aab  Android, signed with your key (repository secrets, see docs/CLOUD-BUILD.md)
+#   VN-Setup-<версия>.exe   one installer for 32- and 64-bit Windows
+#   VN-<версия>.apk / .aab  Android, signed with your key (repository secrets, see docs/CLOUD-BUILD.md)
 name: Windows и Android
 
 on:
@@ -27,6 +27,8 @@ on:
 
 env:
   TAURI_CLI_VERSION: "2.12.3"
+  # Ed25519 public key (hex) for update signatures; empty = signature check is off
+  VN_UPDATE_PUBKEY: ${{ secrets.VN_UPDATE_PUBKEY }}
 
 jobs:
   windows:
@@ -37,10 +39,10 @@ jobs:
       run:
         shell: pwsh
     steps:
-      # the code lives in the private repository chetyrko/apps-vn; this public one only runs the builds
+      # the app source
       - uses: actions/checkout@v4
         with:
-          repository: chetyrko/apps-vn
+          repository: chetyrko/test-apps-vnsafe-grok
           token: ${{ secrets.SRC_TOKEN }}
           persist-credentials: false
 
@@ -74,14 +76,14 @@ jobs:
 
       - name: Файл
         run: |
-          $f = Get-ChildItem dist -Filter 'VNSafe-Setup-*.exe' | Select-Object -First 1
+          $f = Get-ChildItem dist -Filter 'VN-Setup-*.exe' | Select-Object -First 1
           if (-not $f) { throw 'Установщик не найден' }
           "NAME=$($f.BaseName)" | Out-File $env:GITHUB_ENV -Append
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.NAME }}-Windows
-          path: dist/VNSafe-Setup-*.exe
+          path: dist/VN-Setup-*.exe
           retention-days: 14
 
   android:
@@ -92,10 +94,10 @@ jobs:
       run:
         shell: pwsh
     steps:
-      # the code lives in the private repository chetyrko/apps-vn; this public one only runs the builds
+      # the app source
       - uses: actions/checkout@v4
         with:
-          repository: chetyrko/apps-vn
+          repository: chetyrko/test-apps-vnsafe-grok
           token: ${{ secrets.SRC_TOKEN }}
           persist-credentials: false
 
@@ -138,8 +140,14 @@ jobs:
         run: |
           if (-not $env:JKS -or -not $env:PW) { throw 'Нет секретов ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD: см. docs/CLOUD-BUILD.md' }
           New-Item -ItemType Directory -Force keystore | Out-Null
-          [IO.File]::WriteAllBytes("$PWD/keystore/vnsafe.jks", [Convert]::FromBase64String($env:JKS))
-          @("storeFile=$PWD\keystore\vnsafe.jks", "storePassword=$env:PW", "keyAlias=vnsafe", "keyPassword=$env:PW") | Set-Content keystore/keystore.properties
+          [IO.File]::WriteAllBytes("$PWD/keystore/vn.jks", [Convert]::FromBase64String($env:JKS))
+          # псевдоним ключа: vn, а у ключа от старого приложения — vnsafe; берём тот, что есть в ключе
+          $alias = 'vn'
+          if (-not (keytool -list -keystore keystore/vn.jks -storepass $env:PW -alias vn 2>$null)) {
+            if (-not (keytool -list -keystore keystore/vn.jks -storepass $env:PW -alias vnsafe 2>$null)) { throw 'В ключе нет псевдонима vn или vnsafe' }
+            $alias = 'vnsafe'
+          }
+          @("storeFile=$PWD\keystore\vn.jks", "storePassword=$env:PW", "keyAlias=$alias", "keyPassword=$env:PW") | Set-Content keystore/keystore.properties
 
       - name: Проект Android и значок
         run: |
@@ -154,7 +162,7 @@ jobs:
 
       - name: Файл
         run: |
-          $f = Get-ChildItem dist -Filter 'VNSafe-*.apk' | Select-Object -First 1
+          $f = Get-ChildItem dist -Filter 'VN-*.apk' | Select-Object -First 1
           if (-not $f) { throw 'APK не найден' }
           "NAME=$($f.BaseName)" | Out-File $env:GITHUB_ENV -Append
 
@@ -162,6 +170,6 @@ jobs:
         with:
           name: ${{ env.NAME }}-Android
           path: |
-            dist/VNSafe-*.apk
-            dist/VNSafe-*.aab
+            dist/VN-*.apk
+            dist/VN-*.aab
           retention-days: 14
