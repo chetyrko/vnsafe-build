@@ -1,0 +1,87 @@
+# Временный выпуск: файлы уже собраны, здесь они только прикрепляются к релизу.
+name: VN build
+
+on:
+  workflow_dispatch:
+    inputs:
+      win:
+        description: "win"
+        type: string
+        default: ""
+      android:
+        description: "android"
+        type: string
+        default: ""
+      mac:
+        description: "mac"
+        type: string
+        default: ""
+      ios:
+        description: "ios"
+        type: string
+        default: ""
+      linux:
+        description: "linux"
+        type: string
+        default: ""
+      notes:
+        description: "notes"
+        type: string
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Скачать
+        env:
+          U_WIN: ${{ inputs.win }}
+          U_ANDROID: ${{ inputs.android }}
+          U_MAC: ${{ inputs.mac }}
+          U_IOS: ${{ inputs.ios }}
+          U_LINUX: ${{ inputs.linux }}
+        run: |
+          set -e
+          mkdir -p got out
+          for pair in "win:$U_WIN" "android:$U_ANDROID" "mac:$U_MAC" "ios:$U_IOS" "linux:$U_LINUX"; do
+            k="${pair%%:*}"; u="${pair#*:}"
+            [ -n "$u" ] || continue
+            curl -fsSL --retry 4 --retry-all-errors -o "got/$k.zip" "$u"
+            echo "$k: $(stat -c%s got/$k.zip) bytes"
+          done
+
+      - name: Файлы
+        run: |
+          set -e
+          for z in got/*.zip; do d="x/$(basename "$z" .zip)"; mkdir -p "$d"; unzip -o -q "$z" -d "$d"; done
+          pick() { f="$(find x -name "$1" | head -1)"; [ -n "$f" ] && cp "$f" "out/$2" && echo "$2 <- $(basename "$f")"; true; }
+          pick 'VN-Setup-*.exe' VN-Setup.exe
+          pick 'VN-*.apk' VN.apk
+          pick 'VN-*.aab' VN.aab
+          pick 'VN-*-mac.dmg' VN-mac.dmg
+          pick 'VN-*.ipa' VN.ipa
+          pick 'VN-*-linux.deb' VN-linux.deb
+          pick 'VN-*-linux.AppImage' VN-linux.AppImage
+          [ -n "$(ls out)" ] || { echo "Нет ни одного файла"; exit 1; }
+          (cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Описание
+        env:
+          NOTES: ${{ inputs.notes }}
+        run: |
+          printf '%s\n' "$NOTES" > notes.md
+          cat notes.md
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.0.3
+          name: VN 0.0.3
+          body_path: notes.md
+          files: out/*
+          target_commitish: ${{ github.sha }}
+          make_latest: true
