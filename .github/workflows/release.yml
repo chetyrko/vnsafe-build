@@ -68,10 +68,10 @@ jobs:
     if: ${{ always() && (inputs.notes_only || needs.e2e.result == 'success' && (needs.windows-android.result == 'success' || needs.apple.result == 'success' || needs.linux.result == 'success')) }}
     runs-on: ubuntu-latest
     steps:
-      # the code lives in the private repository chetyrko/apps-vn; this public one only runs the builds
+      # the app source
       - uses: actions/checkout@v4
         with:
-          repository: chetyrko/apps-vn
+          repository: chetyrko/test-apps-vnsafe-grok
           token: ${{ secrets.SRC_TOKEN }}
           persist-credentials: false
 
@@ -84,7 +84,7 @@ jobs:
       - uses: actions/download-artifact@v4
         if: ${{ !inputs.notes_only }}
         with:
-          pattern: VNSafe-*
+          pattern: VN-*
           path: got
           merge-multiple: true
 
@@ -93,15 +93,15 @@ jobs:
         run: |
           mkdir -p out
           pick() { f="$(find got -name "$1" | head -1)"; [ -n "$f" ] && cp "$f" "out/$2" && echo "$2 ← $(basename "$f")"; true; }
-          pick 'VNSafe-Setup-*.exe' VNSafe-Setup.exe
-          pick 'VNSafe-*.apk'       VNSafe.apk
-          pick 'VNSafe-*.aab'       VNSafe.aab
-          pick 'VNSafe-*-mac.dmg'   VNSafe-mac.dmg
-          pick 'VNSafe-*.ipa'       VNSafe.ipa
-          pick 'VNSafe-*-linux.deb' VNSafe-linux.deb
-          pick 'VNSafe-*-linux.AppImage' VNSafe-linux.AppImage
+          pick 'VN-Setup-*.exe' VN-Setup.exe
+          pick 'VN-*.apk'       VN.apk
+          pick 'VN-*.aab'       VN.aab
+          pick 'VN-*-mac.dmg'   VN-mac.dmg
+          pick 'VN-*.ipa'       VN.ipa
+          pick 'VN-*-linux.deb' VN-linux.deb
+          pick 'VN-*-linux.AppImage' VN-linux.AppImage
           [ -n "$(ls out)" ] || { echo "Нет ни одного файла"; exit 1; }
-          # checksums for the panel's x-vnsafe-version-sha256-<system> headers: a file next to the others
+          # checksums for the panel's apps-vn-version-sha256-<system> headers: a file next to the others
           (cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
 
       # the page shows only the version and, briefly, what is new (the first 8 items of ui/changelog.txt)
@@ -124,7 +124,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VER }}
-          name: VN Safe ${{ env.VER }}
+          name: VN ${{ env.VER }}
           body_path: notes.md
           files: ${{ !inputs.notes_only && 'out/*' || '' }}
           target_commitish: ${{ github.sha }}
